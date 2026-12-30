@@ -43,3 +43,4 @@ build/
 !/data/YiMo.mv.db
 /.idea/
 /.github/
+/.openidea/

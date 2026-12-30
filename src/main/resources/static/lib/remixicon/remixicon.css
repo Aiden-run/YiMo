@@ -1,0 +1,48 @@
+/*!
+ * Remix Icon subset (Apache-2.0) — https://remixicon.com
+ * 仅打包页面实际使用到的图标，字体文件本地托管，不依赖外网 CDN
+ */
+@font-face {
+    font-family: "remixicon";
+    src: url("remixicon.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
+}
+
+[class^="ri-"], [class*=" ri-"] {
+    font-family: "remixicon" !important;
+    font-style: normal;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+.ri-add-line:before { content: "\ea13"; }
+.ri-refresh-line:before { content: "\f064"; }
+.ri-check-line:before { content: "\eb7b"; }
+.ri-search-line:before { content: "\f0d1"; }
+.ri-edit-line:before { content: "\ec86"; }
+.ri-delete-bin-line:before { content: "\ec2a"; }
+.ri-play-line:before { content: "\f00b"; }
+.ri-send-plane-line:before { content: "\f0da"; }
+.ri-broadcast-line:before { content: "\eaf9"; }
+.ri-loader-4-line:before { content: "\eec6"; }
+.ri-close-line:before { content: "\eb99"; }
+.ri-arrow-left-s-line:before { content: "\ea64"; }
+.ri-arrow-right-s-line:before { content: "\ea6e"; }
+.ri-arrow-down-s-line:before { content: "\ea4e"; }
+.ri-file-copy-line:before { content: "\ecd5"; }
+.ri-folder-line:before { content: "\ed6a"; }
+.ri-sun-line:before { content: "\f1bf"; }
+.ri-moon-line:before { content: "\ef75"; }
+.ri-github-fill:before { content: "\edca"; }
+.ri-arrow-left-right-line:before { content: "\ea62"; }
+.ri-link:before { content: "\eeb2"; }
+.ri-time-line:before { content: "\f20f"; }
+.ri-star-fill:before { content: "\f186"; }
+.ri-error-warning-line:before { content: "\eca1"; }
+.ri-information-line:before { content: "\ee59"; }
+.ri-checkbox-circle-line:before { content: "\eb81"; }
+.ri-check-double-line:before { content: "\eb79"; }
+.ri-more-2-fill:before { content: "\ef76"; }
+.ri-braces-line:before { content: "\eae9"; }

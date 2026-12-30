@@ -22,42 +22,44 @@
         document.body.style.overflow = (modalStack.length > 0 || confirmCount > 0) ? 'hidden' : '';
     }
 
-    // ==================== SVG 图标字典 ====================
+    // ==================== 图标字典（Remix Icon 字体图标） ====================
+    // 图标名 -> Remix Icon 类名（字体文件本地托管于 lib/remixicon，见 remixicon.css）
     var Icons = {
-        plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
-        refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
-        check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
-        search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
-        edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
-        trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>',
-        play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
-        send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
-        stream: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="13 2 13 10 19 10 11 22 11 14 5 14 13 2"/></svg>',
-        loader: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="7.76" y2="7.76"/><line x1="16.24" y1="16.24" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="7.76" y2="16.24"/><line x1="16.24" y1="7.76" x2="19.07" y2="4.93"/></svg>',
-        x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
-        chevronLeft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
-        chevronRight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
-        chevronDown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>',
-        copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
-        folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
-        sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
-        moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
-        github: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>',
-        swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
-        link: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
-        clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
-        star: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.95 6.28 6.88.74-5.13 4.64 1.34 6.84L12 17.6l-6.04 3.4 1.34-6.84-5.13-4.64 6.88-.74z"/></svg>'
+        plus: 'add-line',
+        refresh: 'refresh-line',
+        check: 'check-line',
+        search: 'search-line',
+        edit: 'edit-line',
+        trash: 'delete-bin-line',
+        play: 'play-line',
+        send: 'send-plane-line',
+        stream: 'broadcast-line',
+        loader: 'loader-4-line',
+        x: 'close-line',
+        chevronLeft: 'arrow-left-s-line',
+        chevronRight: 'arrow-right-s-line',
+        chevronDown: 'arrow-down-s-line',
+        copy: 'file-copy-line',
+        folder: 'folder-line',
+        sun: 'sun-line',
+        moon: 'moon-line',
+        github: 'github-fill',
+        swap: 'arrow-left-right-line',
+        link: 'link',
+        clock: 'time-line',
+        star: 'star-fill'
     };
 
     // ==================== ym-icon 组件 ====================
     Vue.component('ym-icon', {
         props: {name: String, size: {type: String, default: '16'}},
         computed: {
-            svg: function () {
-                return Icons[this.name] || '';
+            cls: function () {
+                var icon = Icons[this.name];
+                return icon ? 'ri-' + icon : '';
             }
         },
-        template: '<span class="ym-icon" :style="{width: size+\'px\', height: size+\'px\'}" v-html="svg"></span>'
+        template: '<i class="ym-icon" :class="cls" :style="{fontSize: size + \'px\'}" aria-hidden="true"></i>'
     });
 
     // ==================== ym-btn 组件 ====================
@@ -260,10 +262,10 @@
             this._init();
             type = type || 'info';
             duration = duration || 3000;
-            var icons = {success: 'check', error: 'x', warning: 'x', info: 'x'};
+            var icons = {success: 'checkbox-circle-line', error: 'error-warning-line', warning: 'error-warning-line', info: 'information-line'};
             var el = document.createElement('div');
             el.className = 'ym-toast ym-toast--' + type;
-            el.innerHTML = '<ym-icon-span>' + (Icons[icons[type]] || Icons.x) + '</ym-icon-span><span class="ym-toast__msg">' + escapeHtml(message) + '</span>';
+            el.innerHTML = '<i class="ym-icon ri-' + (icons[type] || 'information-line') + '"></i><span class="ym-toast__msg">' + escapeHtml(message) + '</span>';
             this.container.appendChild(el);
             // 触发入场动画
             setTimeout(function () {
@@ -286,14 +288,14 @@
         show: function (opts) {
             var overlay = document.createElement('div');
             overlay.className = 'ym-confirm-overlay';
-            var typeIcon = {warning: '!', error: 'x', info: 'i', success: 'check'};
-            var typeColor = {warning: '#d29922', error: '#f85149', info: '#2f81f7', success: '#3fb950'};
+            var typeIcon = {warning: 'error-warning-line', error: 'error-warning-line', info: 'information-line', success: 'checkbox-circle-line'};
+            var typeColor = {warning: 'var(--warning)', error: 'var(--danger)', info: 'var(--text-secondary)', success: 'var(--success)'};
             var t = opts.type || 'info';
             overlay.innerHTML =
                 '<div class="ym-confirm">' +
                 '<div class="ym-confirm__header">' +
                 '<div class="ym-confirm__icon" style="color:' + (typeColor[t] || typeColor.info) + '">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
+                '<i class="ym-icon ri-' + (typeIcon[t] || typeIcon.info) + '" style="font-size:22px"></i>' +
                 '</div>' +
                 '<h3 class="ym-confirm__title">' + escapeHtml(opts.title || '提示') + '</h3>' +
                 '</div>' +
@@ -386,3 +388,50 @@
         });
     };
 })(window);
+
+/* 邻近光泽：鼠标靠近两个元素之间时，两侧元素的相邻边缘同时亮起 */
+(function () {
+    var NEAR_SELECTOR = '.ym-btn, .ym-api-item, .ym-group-item, .ym-badge, .ym-pagination__btn, .ym-method, .ym-req__method, .ym-modal__close';
+    var RADIUS = 96;
+    var mx = -9999, my = -9999, pending = false;
+
+    function apply() {
+        pending = false;
+        var nodes = document.querySelectorAll(NEAR_SELECTOR);
+        for (var i = 0; i < nodes.length; i++) {
+            var el = nodes[i];
+            var r = el.getBoundingClientRect();
+            if (!r.width || !r.height) {
+                el.style.setProperty('--near', '0');
+                continue;
+            }
+            var dx = Math.max(r.left - mx, 0, mx - r.right);
+            var dy = Math.max(r.top - my, 0, my - r.bottom);
+            var dist = Math.sqrt(dx * dx + dy * dy);
+            var near = dist >= RADIUS ? 0 : Math.pow(1 - dist / RADIUS, 0.75);
+            el.style.setProperty('--near', near.toFixed(3));
+            el.style.setProperty('--mx', (mx - r.left).toFixed(1) + 'px');
+            el.style.setProperty('--my', (my - r.top).toFixed(1) + 'px');
+        }
+    }
+
+    function schedule() {
+        if (!pending) {
+            pending = true;
+            window.requestAnimationFrame(apply);
+        }
+    }
+
+    document.addEventListener('mousemove', function (e) {
+        mx = e.clientX;
+        my = e.clientY;
+        schedule();
+    }, { passive: true });
+    document.addEventListener('mouseleave', function () {
+        mx = -9999;
+        my = -9999;
+        schedule();
+    });
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+})();
