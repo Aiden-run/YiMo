@@ -907,6 +907,7 @@
             border-radius: var(--radius-xl);
             box-shadow: var(--shadow-lg);
             max-height: 90vh;
+            max-width: calc(100vw - 32px);
             display: flex;
             flex-direction: column;
         }
@@ -2544,6 +2545,7 @@
                         <ym-btn type="primary" icon="send" :disabled="requestSending" @click="sendRequest">
                             {{ requestSending ? '请求中...' : '发送' }}
                         </ym-btn>
+                        <ym-btn v-if="requestSending" @click="cancelRequest">取消</ym-btn>
                     </div>
 
                     <!-- 分区标签 -->
@@ -2614,14 +2616,17 @@
                                         application/x-www-form-urlencoded
                                     </option>
                                 </select>
-                                <ym-btn size="sm" @click="formatRequestBody">格式化 JSON</ym-btn>
+                                <ym-btn v-if="requestBodyType === 'application/json'" size="sm"
+                                        @click="formatRequestBody">格式化 JSON</ym-btn>
                             </div>
                             <div v-if="requestHasBody" class="ym-code-editor">
                                 <pre ref="bodyHighlight" class="ym-code-pre" aria-hidden="true"><code
                                         v-html="requestBodyHighlightHtml"></code></pre>
                                 <textarea ref="bodyEditor" class="ym-code-ta" v-model="requestBody" wrap="off"
                                           placeholder='请求体内容，例如：{"name": "张三", "age": 18}'
-                                          spellcheck="false" @scroll="syncBodyScroll"></textarea>
+                                          spellcheck="false" @scroll="syncBodyScroll"
+                                          @keydown.ctrl.enter="sendRequest"
+                                          @keydown.meta.enter="sendRequest"></textarea>
                             </div>
                             <textarea v-else class="ym-input ym-textarea" disabled rows="8"
                                       :placeholder="requestMethod + ' 请求不携带请求体'"></textarea>
@@ -2664,7 +2669,7 @@
                         <pre v-if="requestResponse && requestResponse.isLoading"
                              class="ym-req__rbody"><code class="ym-req__loading"><span class="ym-spinner"><ym-icon name="loader"></ym-icon></span>请求发送中...</code></pre>
                         <pre v-else-if="requestResponse && requestResponse.isStreaming"
-                             class="ym-req__rbody"><code>{{ requestResponse.text }}</code></pre>
+                             ref="requestResponseBody" class="ym-req__rbody"><code>{{ requestResponse.text }}</code></pre>
                         <pre v-else-if="requestResponse" class="ym-req__rbody"><code
                                 v-html="requestResponseHtml"></code></pre>
                         <pre v-else class="ym-req__rbody"><code class="ym-req__rbody-empty">// 暂无请求结果</code></pre>
@@ -2675,7 +2680,8 @@
     </transition>
 
     <!-- 创建/编辑API 对话框 -->
-    <ym-modal :title="editingApi ? '编辑API' : '新建API'" :visible.sync="showCreateDialog" width="640px">
+    <ym-modal :title="editingApi ? '编辑API' : '新建API'" :visible.sync="showCreateDialog" width="640px"
+              :close-on-click-modal="false">
         <ym-form :model="apiForm" :rules="apiRules" ref="apiForm" label-width="80px">
             <div class="ym-grid">
                 <div class="ym-col-6">
@@ -2763,7 +2769,7 @@
         </ym-form>
         <div slot="footer">
             <ym-btn @click="showCreateDialog = false">取消</ym-btn>
-            <ym-btn type="primary" @click="saveApi">确定</ym-btn>
+            <ym-btn type="primary" :disabled="apiSaving" @click="saveApi">{{ apiSaving ? '保存中...' : '确定' }}</ym-btn>
         </div>
     </ym-modal>
 
@@ -2789,7 +2795,8 @@
     </ym-modal>
 
     <!-- 创建/编辑分组对话框 -->
-    <ym-modal :title="editingGroup ? '编辑分组' : '新建分组'" :visible.sync="showGroupDialog" width="480px">
+    <ym-modal :title="editingGroup ? '编辑分组' : '新建分组'" :visible.sync="showGroupDialog" width="480px"
+              :close-on-click-modal="false">
         <ym-form :model="groupForm" :rules="groupRules" ref="groupForm" label-width="100px">
             <ym-form-item label="分组名称" prop="apiGroupName">
                 <input class="ym-input" v-model="groupForm.apiGroupName" placeholder="请输入分组名称">

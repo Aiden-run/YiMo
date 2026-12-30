@@ -43,6 +43,8 @@ new Vue({
             editingGroup: null,
             deletePopoverVisible: false,
             groupSaving: false,
+            apiSaving: false,
+            apiListRequestSeq: 0,
 
             // 模板变量
             templateConstants: [],
@@ -390,6 +392,7 @@ new Vue({
 
         // 加载API列表 (静默)
         async loadApis() {
+            const requestSeq = ++this.apiListRequestSeq;
             try {
                 const response = await axios.get('/admin/config/list', {
                     params: {
@@ -401,11 +404,13 @@ new Vue({
                         status: this.selectedStatus === '' ? undefined : this.selectedStatus
                     }
                 });
+                if (requestSeq !== this.apiListRequestSeq) return;
                 if (response.data.code === 200) {
                     this.apis = response.data.data.list || [];
                     this.total = response.data.data.total || 0;
                 }
             } catch (error) {
+                if (requestSeq !== this.apiListRequestSeq) return;
                 this.apis = [];
                 this.total = 0;
             }
@@ -414,15 +419,18 @@ new Vue({
         // 清空搜索与筛选条件
         clearApiFilters() {
             // 重置期间抑制筛选 watcher，只发一次请求
+            // watcher 回调在 nextTick 才执行，标志需保持到下一帧再恢复
             this._suppressFilterWatch = true;
             this.searchKeyword = '';
             this.selectedGroup = '';
             this.selectedMethod = '';
             this.selectedStatus = '';
-            this._suppressFilterWatch = false;
             this.currentPage = 1;
             clearTimeout(this.searchTimeout);
             this.loadApis();
+            this.$nextTick(() => {
+                this._suppressFilterWatch = false;
+            });
         },
 
         // 编辑API
@@ -458,17 +466,28 @@ new Vue({
 
         // 保存API
         async saveApi() {
+            if (this.apiSaving) return;
+            // 先加锁再校验：validate 是异步的，等它返回再加锁会放过同一帧内的第二次点击
+            this.apiSaving = true;
             try {
                 await this.$refs.apiForm.validate();
 
+                // 名称去首尾空白
+                if (typeof this.apiForm.apiConfigName === 'string') {
+                    this.apiForm.apiConfigName = this.apiForm.apiConfigName.trim();
+                }
+
                 // 自动格式化API路径
                 let apiUrl = this.apiForm.apiUrl;
-                if (apiUrl && typeof apiUrl === 'string') {
-                    if (apiUrl.charAt(0) !== '/') {
-                        apiUrl = '/' + apiUrl;
-                    }
-                    if (apiUrl.length > 1 && apiUrl.charAt(apiUrl.length - 1) === '/') {
-                        apiUrl = apiUrl.slice(0, -1);
+                if (typeof apiUrl === 'string') {
+                    apiUrl = apiUrl.trim();
+                    if (apiUrl) {
+                        if (apiUrl.charAt(0) !== '/') {
+                            apiUrl = '/' + apiUrl;
+                        }
+                        if (apiUrl.length > 1 && apiUrl.charAt(apiUrl.length - 1) === '/') {
+                            apiUrl = apiUrl.slice(0, -1);
+                        }
                     }
                     this.apiForm.apiUrl = apiUrl;
                 }
@@ -508,6 +527,8 @@ new Vue({
                     }
                 }
                 // If it's not an `Error` instance, it's a validation failure, and we do nothing.
+            } finally {
+                this.apiSaving = false;
             }
         },
 
@@ -527,6 +548,10 @@ new Vue({
                     const response = await axios.delete(`/admin/config/${apiId}`);
                     if (response.data.code === 200) {
                         this.$message.success('删除成功');
+                        // 删除当前页最后一条时回退到上一页，避免停在空页
+                        if (this.currentPage > 1 && this.apis.length <= 1) {
+                            this.currentPage -= 1;
+                        }
                         this.loadApis();
                         this.loadApiMethodOptions(); // 方法选项同步刷新
                         this.loadDashboard();
@@ -669,14 +694,21 @@ new Vue({
                     if (!valid) {
                         return;
                     }
+                    // 名称去首尾空白
+                    if (typeof this.groupForm.apiGroupName === 'string') {
+                        this.groupForm.apiGroupName = this.groupForm.apiGroupName.trim();
+                    }
                     // 自动格式化基础URL
                     let apiBaseUrl = this.groupForm.apiBaseUrl;
-                    if (apiBaseUrl && typeof apiBaseUrl === 'string') {
-                        if (apiBaseUrl.charAt(0) !== '/') {
-                            apiBaseUrl = '/' + apiBaseUrl;
-                        }
-                        if (apiBaseUrl.length > 1 && apiBaseUrl.charAt(apiBaseUrl.length - 1) === '/') {
-                            apiBaseUrl = apiBaseUrl.slice(0, -1);
+                    if (typeof apiBaseUrl === 'string') {
+                        apiBaseUrl = apiBaseUrl.trim();
+                        if (apiBaseUrl) {
+                            if (apiBaseUrl.charAt(0) !== '/') {
+                                apiBaseUrl = '/' + apiBaseUrl;
+                            }
+                            if (apiBaseUrl.length > 1 && apiBaseUrl.charAt(apiBaseUrl.length - 1) === '/') {
+                                apiBaseUrl = apiBaseUrl.slice(0, -1);
+                            }
                         }
                         this.groupForm.apiBaseUrl = apiBaseUrl;
                     }
@@ -695,6 +727,7 @@ new Vue({
                         this.groupListCurrentPage = 1;
                         this.groupListTotal = 0;
                         await this.loadGroupList();
+                        await this.loadApis(); // 分组基础URL可能变化，同步刷新 API 列表
                         await this.loadDashboard();
 
                         // 重新加载下拉菜单
@@ -735,6 +768,16 @@ new Vue({
                     this.$message.success('删除成功');
                     this.showGroupDialog = false; // 关闭编辑窗口
                     this.resetGroupForm(); // 重置表单状态
+
+                    // 删除的是当前筛选中的分组时，清空筛选避免悬空引用
+                    if (this.selectedGroup === groupId) {
+                        this._suppressFilterWatch = true;
+                        this.selectedGroup = '';
+                        this.currentPage = 1;
+                        this.$nextTick(() => {
+                            this._suppressFilterWatch = false;
+                        });
+                    }
 
                     // 重置分组列表状态，确保能重新加载
                     this.groupList = [];
@@ -790,6 +833,7 @@ new Vue({
 
         // 请求API
         async requestApi(api) {
+            const requestStartTime = Date.now();
             try {
                 if (!api) {
                     this.$message.error('API对象为空');
@@ -900,9 +944,9 @@ new Vue({
                 // 设置错误响应数据用于弹框显示
                 this.currentResponse = {
                     method: api.apiMethod || 'GET',
-                    url: `${api.apiBaseUrl || ''}${api.apiUrl || ''}`,
+                    url: `/api${api.apiBaseUrl || ''}${api.apiUrl || ''}`,
                     status: error.response ? error.response.status : 0,
-                    responseTime: endTime - Date.now(),
+                    responseTime: endTime - requestStartTime,
                     data: errorData,
                     contentType: api.contentType || 'application/json',
                     isLoading: false,
@@ -917,15 +961,28 @@ new Vue({
 
         // 安全的语法高亮函数
         safeHighlight(content, language = 'plaintext') {
+            const text = String(content == null ? '' : content);
             if (typeof hljs !== 'undefined' && hljs.highlight) {
                 try {
-                    return hljs.highlight(content, {language: language}).value;
+                    return hljs.highlight(text, {language: language}).value;
                 } catch (error) {
-                    return `<pre>${content}</pre>`;
+                    try {
+                        return hljs.highlight(text, {language: 'plaintext'}).value;
+                    } catch (e) {
+                        return this.escapeHtml(text);
+                    }
                 }
-            } else {
-                return `<pre>${content}</pre>`;
             }
+            return this.escapeHtml(text);
+        },
+        // HTML 转义（降级渲染时避免把内容当作标签解析）
+        escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         },
 
         // 获取响应内容占位符
@@ -968,7 +1025,7 @@ new Vue({
 
                 // 对于GET请求，使用EventSource
                 if (method.toUpperCase() === 'GET') {
-                    const eventSource = new EventSource(url);
+                    const eventSource = new EventSource(url, {withCredentials: !!this.requestWithCredentials});
                     this.currentStreamRequest = eventSource;
 
                     eventSource.onopen = (event) => {
@@ -1103,9 +1160,40 @@ new Vue({
             this.apiForm.contentType = val ? 'text/event-stream' : 'application/json';
         },
 
+        // 统一复制逻辑：优先 Clipboard API，降级 execCommand，失败给出提示
+        copyText(text, successMessage) {
+            const showResult = (ok) => {
+                if (ok) {
+                    this.$message.success(successMessage);
+                } else {
+                    this.$message.error('复制失败');
+                }
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showResult(true))
+                    .catch(() => showResult(false));
+                return;
+            }
+            try {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.left = '-9999px';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                showResult(ok);
+            } catch (error) {
+                showResult(false);
+            }
+        },
+
         // 复制响应内容
         copyResponse() {
-            if (!this.currentResponse || !this.currentResponse.data) {
+            if (!this.currentResponse || this.currentResponse.data == null || this.currentResponse.data === '') {
                 this.$message.error('没有响应内容可复制');
                 return;
             }
@@ -1114,23 +1202,7 @@ new Vue({
                 const content = typeof this.currentResponse.data === 'string'
                     ? this.currentResponse.data
                     : JSON.stringify(this.currentResponse.data, null, 2);
-
-                if (navigator.clipboard) {
-                    navigator.clipboard.writeText(content).then(() => {
-                        this.$message.success('响应内容已复制到剪贴板');
-                    }).catch(() => {
-                        this.$message.error('复制失败');
-                    });
-                } else {
-                    // 兼容旧浏览器，使用传统方法
-                    const input = document.createElement('input');
-                    input.value = content;
-                    document.body.appendChild(input);
-                    input.select();
-                    document.execCommand('copy');
-                    document.body.removeChild(input);
-                    this.$message.success('响应内容已复制到剪贴板');
-                }
+                this.copyText(content, '响应内容已复制到剪贴板');
             } catch (error) {
                 this.$message.error('复制失败: ' + error.message);
             }
@@ -1143,21 +1215,12 @@ new Vue({
         },
 
         copyFullUrl() {
-            const fullUrl = window.location.origin + (this.currentResponse?.url || '');
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(fullUrl).then(() => {
-                    this.$message.success('已复制完整URL');
-                });
-            } else {
-                // 兼容旧浏览器
-                const input = document.createElement('input');
-                input.value = fullUrl;
-                document.body.appendChild(input);
-                input.select();
-                document.execCommand('copy');
-                document.body.removeChild(input);
-                this.$message.success('已复制完整URL');
+            if (!this.currentResponse || !this.currentResponse.url) {
+                this.$message.error('没有可复制的请求 URL');
+                return;
             }
+            const fullUrl = window.location.origin + this.currentResponse.url;
+            this.copyText(fullUrl, '已复制完整URL');
         },
 
         // 保存为模板
@@ -1384,6 +1447,16 @@ new Vue({
                 this.$message.error('请输入请求 URL');
                 return;
             }
+            try {
+                const parsed = new URL(url, window.location.href);
+                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+                    this.$message.error('仅支持 http/https 请求');
+                    return;
+                }
+            } catch (error) {
+                this.$message.error('请输入合法的请求 URL');
+                return;
+            }
 
             // 关闭上一次未完成的请求
             if (this.requestAbortController) {
@@ -1391,10 +1464,12 @@ new Vue({
             }
             const controller = new AbortController();
             this.requestAbortController = controller;
+            this._requestTimedOut = false;
 
             const method = this.requestMethod.trim().toUpperCase();
             const startTime = Date.now();
             this.requestSending = true;
+            let timer = null;
             this.requestResponse = {
                 status: 0, statusText: '', responseTime: 0, size: 0,
                 text: '', kind: 'is-info', contentType: 'text/plain',
@@ -1414,9 +1489,11 @@ new Vue({
                     options.body = this.requestBody;
                 }
 
-                const timer = setTimeout(() => controller.abort(), 30000);
+                timer = setTimeout(() => {
+                    this._requestTimedOut = true;
+                    controller.abort();
+                }, 30000);
                 const resp = await fetch(url, options);
-                clearTimeout(timer);
 
                 const contentType = (resp.headers.get('content-type') || '').split(';')[0] || 'text/plain';
                 const fullText = await resp.text();
@@ -1442,10 +1519,14 @@ new Vue({
                     isStreaming: isStreaming
                 };
             } catch (error) {
+                // 主动清空响应时会中止请求，此时不再回填错误信息
+                if (error && error.name === 'AbortError' && !this.requestResponse) {
+                    return;
+                }
                 const responseTime = Date.now() - startTime;
                 let message = '';
                 if (error && error.name === 'AbortError') {
-                    message = '请求超时（30s）或已取消';
+                    message = this._requestTimedOut ? '请求超时（30s）' : '请求已取消';
                 } else if (error instanceof TypeError) {
                     message = '网络错误：无法访问目标地址。若目标接口未开启 CORS，浏览器直连会被拦截，请确认目标服务允许跨域请求。';
                 } else {
@@ -1458,7 +1539,10 @@ new Vue({
                 };
             } finally {
                 this.requestSending = false;
-                this.requestAbortController = null;
+                if (this.requestAbortController === controller) {
+                    this.requestAbortController = null;
+                }
+                if (timer) clearTimeout(timer);
             }
         },
 
@@ -1479,44 +1563,25 @@ new Vue({
                 this.$message.error('URL 为空');
                 return;
             }
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(url).then(() => {
-                    this.$message.success('URL 已复制');
-                }).catch(() => {
-                    this.$message.error('复制失败');
-                });
-            } else {
-                const input = document.createElement('input');
-                input.value = url;
-                document.body.appendChild(input);
-                input.select();
-                document.execCommand('copy');
-                document.body.removeChild(input);
-                this.$message.success('URL 已复制');
-            }
+            this.copyText(url, 'URL 已复制');
         },
         copyRequestResponse() {
             if (!this.requestResponse || !this.requestResponse.text) {
                 this.$message.error('没有响应内容可复制');
                 return;
             }
-            if (navigator.clipboard) {
-                navigator.clipboard.writeText(this.requestResponse.text).then(() => {
-                    this.$message.success('响应内容已复制');
-                }).catch(() => {
-                    this.$message.error('复制失败');
-                });
-            } else {
-                const input = document.createElement('input');
-                input.value = this.requestResponse.text;
-                document.body.appendChild(input);
-                input.select();
-                document.execCommand('copy');
-                document.body.removeChild(input);
-                this.$message.success('响应内容已复制');
+            this.copyText(this.requestResponse.text, '响应内容已复制');
+        },
+        cancelRequest() {
+            if (this.requestAbortController) {
+                this.requestAbortController.abort();
             }
         },
         clearRequestResponse() {
+            if (this.requestAbortController) {
+                this.requestAbortController.abort();
+                this.requestAbortController = null;
+            }
             this.requestResponse = null;
         },
 
@@ -1597,6 +1662,14 @@ new Vue({
         },
         'apiForm.response'() {
             this.$nextTick(this.syncMockFormScroll);
+        },
+        // 响应内容更新（含流式追加）后自动滚动到底部
+        'requestResponse.text'() {
+            if (!this.requestResponse || !this.requestResponse.isStreaming) return;
+            this.$nextTick(() => {
+                const el = this.$refs.requestResponseBody;
+                if (el) el.scrollTop = el.scrollHeight;
+            });
         },
 
         // 监听筛选条件变化

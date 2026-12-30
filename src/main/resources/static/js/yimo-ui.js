@@ -5,6 +5,23 @@
 (function (window) {
     var Vue = window.Vue;
 
+    // HTML 转义：toast/confirm 使用 innerHTML 渲染，必须转义消息文本
+    function escapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // 弹窗/确认框栈：滚动锁可叠加，ESC 只关闭最上层弹窗
+    var modalStack = [];
+    var confirmCount = 0;
+    function syncBodyScrollLock() {
+        document.body.style.overflow = (modalStack.length > 0 || confirmCount > 0) ? 'hidden' : '';
+    }
+
     // ==================== SVG 图标字典 ====================
     var Icons = {
         plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
@@ -80,9 +97,11 @@
                         for (var field in self.rules) {
                             var rules = self.rules[field];
                             var val = self.model ? self.model[field] : undefined;
+                            var isEmpty = val === '' || val == null || val === undefined ||
+                                (typeof val === 'string' && val.trim() === '');
                             for (var i = 0; i < rules.length; i++) {
                                 var rule = rules[i];
-                                if (rule.required && (val === '' || val == null || val === undefined)) {
+                                if (rule.required && isEmpty) {
                                     errors[field] = rule.message;
                                     break;
                                 }
@@ -108,37 +127,84 @@
         computed: {
             error: function () {
                 return this.prop && this.ymForm ? this.ymForm.errors[this.prop] : '';
+            },
+            fieldValue: function () {
+                return this.prop && this.ymForm && this.ymForm.model ? this.ymForm.model[this.prop] : undefined;
+            }
+        },
+        watch: {
+            // 用户修改字段后立即清除该字段的错误提示
+            fieldValue: function () {
+                if (this.prop && this.ymForm && this.ymForm.errors && this.ymForm.errors[this.prop]) {
+                    this.$delete(this.ymForm.errors, this.prop);
+                }
             }
         },
         template: '<div class="ym-form-item" :class="{\'has-error\': error}"><label class="ym-form-item__label" v-if="label">{{ label }}</label><div class="ym-form-item__content"><slot></slot><div class="ym-form-item__error" v-if="error">{{ error }}</div></div></div>'
     });
 
     // ==================== ym-modal 组件 ====================
+    var modalSeq = 0;
     Vue.component('ym-modal', {
         props: {
             title: String,
             visible: Boolean,
-            width: {type: String, default: '600px'}
+            width: {type: String, default: '600px'},
+            closeOnClickModal: {type: Boolean, default: true}
+        },
+        data: function () {
+            return {modalId: ++modalSeq};
         },
         watch: {
             visible: function (val) {
                 if (val) {
-                    document.body.style.overflow = 'hidden';
-                    var self = this;
-                    this._escHandler = function (e) {
-                        if (e.key === 'Escape') self.$emit('update:visible', false);
-                    };
-                    document.addEventListener('keydown', this._escHandler);
+                    this.activate();
                 } else {
-                    document.body.style.overflow = '';
-                    if (this._escHandler) {
-                        document.removeEventListener('keydown', this._escHandler);
-                        this._escHandler = null;
-                    }
+                    this.deactivate();
                 }
             }
         },
-        template: '<transition name="ym-modal"><div class="ym-modal" v-if="visible"><div class="ym-modal__overlay" @click="$emit(\'update:visible\', false)"></div><div class="ym-modal__dialog" :style="{width: width}"><div class="ym-modal__header"><h3 class="ym-modal__title">{{ title }}</h3><button class="ym-modal__close" @click="$emit(\'update:visible\', false)"><ym-icon name="x" size="18"></ym-icon></button></div><div class="ym-modal__body"><slot></slot></div><div class="ym-modal__footer" v-if="$slots.footer"><slot name="footer"></slot></div></div></div></transition>'
+        mounted: function () {
+            if (this.visible) this.activate();
+        },
+        beforeDestroy: function () {
+            this.deactivate();
+        },
+        methods: {
+            activate: function () {
+                if (modalStack.indexOf(this.modalId) === -1) {
+                    modalStack.push(this.modalId);
+                }
+                syncBodyScrollLock();
+                if (this._escHandler) return;
+                var self = this;
+                this._escHandler = function (e) {
+                    if (e.key !== 'Escape') return;
+                    // 确认框打开时由确认框处理 ESC，避免连带关闭下层弹窗
+                    if (document.querySelector('.ym-confirm-overlay.ym-confirm--show')) return;
+                    if (modalStack[modalStack.length - 1] !== self.modalId) return;
+                    self.$emit('update:visible', false);
+                };
+                document.addEventListener('keydown', this._escHandler);
+            },
+            deactivate: function () {
+                var idx = modalStack.indexOf(this.modalId);
+                if (idx > -1) {
+                    modalStack.splice(idx, 1);
+                }
+                syncBodyScrollLock();
+                if (this._escHandler) {
+                    document.removeEventListener('keydown', this._escHandler);
+                    this._escHandler = null;
+                }
+            },
+            handleOverlayClick: function () {
+                if (this.closeOnClickModal) {
+                    this.$emit('update:visible', false);
+                }
+            }
+        },
+        template: '<transition name="ym-modal"><div class="ym-modal" v-if="visible"><div class="ym-modal__overlay" @click="handleOverlayClick"></div><div class="ym-modal__dialog" :style="{width: width}"><div class="ym-modal__header"><h3 class="ym-modal__title">{{ title }}</h3><button class="ym-modal__close" @click="$emit(\'update:visible\', false)"><ym-icon name="x" size="18"></ym-icon></button></div><div class="ym-modal__body"><slot></slot></div><div class="ym-modal__footer" v-if="$slots.footer"><slot name="footer"></slot></div></div></div></transition>'
     });
 
     // ==================== ym-pagination 组件 ====================
@@ -197,7 +263,7 @@
             var icons = {success: 'check', error: 'x', warning: 'x', info: 'x'};
             var el = document.createElement('div');
             el.className = 'ym-toast ym-toast--' + type;
-            el.innerHTML = '<ym-icon-span>' + (Icons[icons[type]] || Icons.x) + '</ym-icon-span><span class="ym-toast__msg">' + message + '</span>';
+            el.innerHTML = '<ym-icon-span>' + (Icons[icons[type]] || Icons.x) + '</ym-icon-span><span class="ym-toast__msg">' + escapeHtml(message) + '</span>';
             this.container.appendChild(el);
             // 触发入场动画
             setTimeout(function () {
@@ -229,22 +295,27 @@
                 '<div class="ym-confirm__icon" style="color:' + (typeColor[t] || typeColor.info) + '">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="22" height="22"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' +
                 '</div>' +
-                '<h3 class="ym-confirm__title">' + (opts.title || '提示') + '</h3>' +
+                '<h3 class="ym-confirm__title">' + escapeHtml(opts.title || '提示') + '</h3>' +
                 '</div>' +
-                '<p class="ym-confirm__msg">' + opts.message + '</p>' +
+                '<p class="ym-confirm__msg">' + escapeHtml(opts.message) + '</p>' +
                 '<div class="ym-confirm__footer">' +
-                '<button class="ym-btn ym-btn--default ym-btn--sm ym-confirm__cancel">' + (opts.cancelText || '取消') + '</button>' +
-                '<button class="ym-btn ym-btn--' + (t === 'warning' || t === 'error' ? 'danger' : 'primary') + ' ym-btn--sm ym-confirm__ok">' + (opts.confirmText || '确定') + '</button>' +
+                '<button class="ym-btn ym-btn--default ym-btn--sm ym-confirm__cancel">' + escapeHtml(opts.cancelText || '取消') + '</button>' +
+                '<button class="ym-btn ym-btn--' + (t === 'warning' || t === 'error' ? 'danger' : 'primary') + ' ym-btn--sm ym-confirm__ok">' + escapeHtml(opts.confirmText || '确定') + '</button>' +
                 '</div></div>';
             document.body.appendChild(overlay);
-            document.body.style.overflow = 'hidden';
+            confirmCount++;
+            syncBodyScrollLock();
             setTimeout(function () {
                 overlay.classList.add('ym-confirm--show');
             }, 10);
 
+            var closed = false;
             function close() {
+                if (closed) return;
+                closed = true;
+                confirmCount = Math.max(0, confirmCount - 1);
+                syncBodyScrollLock();
                 overlay.classList.remove('ym-confirm--show');
-                document.body.style.overflow = '';
                 setTimeout(function () {
                     if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
                 }, 200);
