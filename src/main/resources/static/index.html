@@ -1825,6 +1825,20 @@
             pointer-events: none;
         }
 
+        /* 高亮层的 code 必须与输入框共用同一套字体度量，
+           否则浏览器默认样式会把 code 换成系统 monospace，逐字累积后出现选区与文字错位 */
+        .ym-code-pre code {
+            font-family: inherit;
+            font-size: inherit;
+            font-weight: inherit;
+            font-style: inherit;
+            font-variant: inherit;
+            line-height: inherit;
+            letter-spacing: inherit;
+            white-space: inherit;
+            background: transparent;
+        }
+
         .ym-code-pre::-webkit-scrollbar {
             display: none;
         }

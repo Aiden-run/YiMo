@@ -1333,6 +1333,14 @@ new Vue({
             }
             try {
                 this.requestBody = JSON.stringify(JSON.parse(this.requestBody), null, 2);
+                this.$nextTick(() => {
+                    const ta = this.$refs.bodyEditor;
+                    if (ta) {
+                        ta.scrollTop = 0;
+                        ta.scrollLeft = 0;
+                    }
+                    this.syncBodyScroll();
+                });
             } catch (error) {
                 this.$message.error('请求体不是合法的 JSON：' + error.message);
             }
@@ -1345,6 +1353,14 @@ new Vue({
             }
             try {
                 this.apiForm.response = JSON.stringify(JSON.parse(this.apiForm.response), null, 2);
+                this.$nextTick(() => {
+                    const ta = this.$refs.mockFormEditor;
+                    if (ta) {
+                        ta.scrollTop = 0;
+                        ta.scrollLeft = 0;
+                    }
+                    this.syncMockFormScroll();
+                });
                 this.$message.success('已格式化响应内容');
             } catch (error) {
                 this.$message.error('响应内容不是合法的 JSON：' + error.message);
@@ -1575,6 +1591,14 @@ new Vue({
     },
 
     watch: {
+        // 内容变化（输入、格式化、回填）后，重新对齐高亮层与输入框的滚动位置
+        requestBody() {
+            this.$nextTick(this.syncBodyScroll);
+        },
+        'apiForm.response'() {
+            this.$nextTick(this.syncMockFormScroll);
+        },
+
         // 监听筛选条件变化
         selectedGroup() {
             if (this._suppressFilterWatch) return;
