@@ -1836,6 +1836,7 @@
             font-family: var(--font-mono);
             font-size: 12px;
             line-height: 1.6;
+            letter-spacing: normal;
             white-space: pre;
             color: var(--text-primary);
             pointer-events: none;
@@ -1874,6 +1875,7 @@
             font-family: var(--font-mono);
             font-size: 12px;
             line-height: 1.6;
+            letter-spacing: normal;
             white-space: pre;
             word-break: normal;
         }
@@ -2484,16 +2486,16 @@
             animation: none !important;
         }
 
-        /* 副标题：嵌进面板的凹槽小标签 */
+        /* 副标题：轻量文字，不做凹槽标签 */
         .ym-header__subtitle {
-            margin-left: 4px;
-            padding: 3px 10px;
-            border: 1px solid #dbe3ef;
-            border-radius: 999px;
-            background: linear-gradient(180deg, #e9eef7 0%, #f5f8fc 100%);
-            box-shadow: inset 0 2px 3px rgba(15, 23, 42, .13), inset 0 -1px 0 rgba(255, 255, 255, .7), 0 1px 0 rgba(255, 255, 255, .95);
-            color: #4a5a78;
-            font-size: 11.5px;
+            margin-left: 6px;
+            padding: 0;
+            border: none;
+            border-radius: 0;
+            background: none;
+            box-shadow: none;
+            color: #6c7c96;
+            font-size: 12px;
             font-weight: 500;
             line-height: 1.35;
         }
@@ -3831,10 +3833,10 @@
         }
 
         :root[data-theme="dark"] .ym-header__subtitle {
-            background: linear-gradient(180deg, #101724 0%, #182130 100%);
-            border-color: #232d3e;
-            box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5), 0 1px 0 rgba(255, 255, 255, .06);
-            color: #9fb0c8;
+            background: none;
+            border-color: transparent;
+            box-shadow: none;
+            color: #93a4bd;
         }
 
         :root[data-theme="dark"] .ym-sidebar {
