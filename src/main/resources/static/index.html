@@ -137,7 +137,11 @@
 
         /* ==================== 布局 ==================== */
         .ym-app {
-            min-height: 100vh;
+            /* 固定应用高度：滚动只发生在列表/侧栏等内部滚动区。
+               此前用 min-height，列表内容会把整页撑出视口——用户滚动的是整页，
+               顶栏/侧栏/面板三块 backdrop-filter 毛玻璃每帧跟着重采样，滚动明显卡顿 */
+            height: 100vh;
+            overflow: hidden;
             display: flex;
             flex-direction: column;
         }
@@ -205,6 +209,7 @@
         }
 
         @media (prefers-reduced-motion: reduce) {
+            /* 尊重系统「减少动态效果」：关掉装饰性循环动画，过渡与入场保持轻量 */
             .ym-logo,
             .ym-title-bounce__char {
                 animation: none;
@@ -1114,7 +1119,8 @@
         /* ==================== Toast ==================== */
         .ym-toast-container {
             position: fixed;
-            top: 20px;
+            /* 顶栏(浮动面板 56px + 外边距 12px)下方起弹，避免盖住顶栏水滴/月亮/YiMo 图标 */
+            top: 80px;
             right: 20px;
             z-index: 2000;
             display: flex;
@@ -1715,7 +1721,7 @@
             flex-shrink: 0;
         }
 
-        .ym-req__tabs > button {
+        .ym-req__tabs > button:not(.ym-btn) {
             background: transparent;
             border: none;
             cursor: pointer;
@@ -1730,11 +1736,11 @@
             transition: color .15s;
         }
 
-        .ym-req__tabs > button:hover {
+        .ym-req__tabs > button:not(.ym-btn):hover {
             color: var(--text-primary);
         }
 
-        .ym-req__tabs > button.is-active {
+        .ym-req__tabs > button:not(.ym-btn).is-active {
             color: var(--accent);
             border-bottom-color: var(--accent);
             font-weight: 600;
@@ -2545,6 +2551,13 @@
             gap: 12px;
             background: transparent;
             min-height: 0;
+            /* 大屏上限：2K/4K 无系统缩放时视口可达 2560~3840 逻辑像素，
+               无上限会把接口卡片拉到 2200~3500px 宽（名称贴左、按钮贴右，中间大片空白）。
+               超过 1920 后整个「侧栏+主面板」作为一组居中，变成居中面板岛；
+               1920 及以下（含 4K 开 2x 缩放的常见场景）完全不受影响 */
+            max-width: 1920px;
+            width: 100%;
+            margin-inline: auto;
         }
 
         .ym-sidebar {
@@ -2605,7 +2618,7 @@
             border-radius: 10px;
             margin-bottom: 3px;
             border: 1px solid transparent;
-            transition: background .15s ease, box-shadow .15s ease, border-color .15s ease;
+            transition: background .15s ease, box-shadow .15s ease, border-color .15s ease, transform .15s ease;
         }
 
         /* 分组前的彩色小灯珠 */
@@ -2649,6 +2662,7 @@
 
         .ym-group-item:hover {
             background: rgba(255, 255, 255, .55);
+            transform: translateY(-1px);
         }
 
         /* 选中分组：从面板上凸起的一小块白卡 */
@@ -2793,12 +2807,22 @@
         /* 搜索框：凹进面板的槽 */
         .ym-main__toolbar .ym-input,
         .ym-main__toolbar .ym-select {
-            background: linear-gradient(180deg, #ffffff 0%, #f7f9fd 100%);
+            background-color: #ffffff;
             border-color: #dbe3f0;
             border-radius: 10px;
             font-size: 13px;
             padding-left: 12px;
             box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(15, 23, 42, .05);
+        }
+
+        /* 工具栏下拉框：background 简写会冲掉箭头图层，单独补回（箭头 + 渐变双层） */
+        .ym-main__toolbar .ym-select {
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237f8da5' stroke-width='2.2'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e"),
+                linear-gradient(180deg, #ffffff 0%, #f7f9fd 100%);
+            background-repeat: no-repeat, no-repeat;
+            background-position: right 9px center, 0 0;
+            background-size: 14px, 100% 100%;
+            padding-right: 30px;
         }
 
         .ym-main__toolbar .ym-select:hover {
@@ -2812,6 +2836,7 @@
 
         .ym-main__list {
             padding: 0 24px 18px;
+            contain: paint;   /* 滚动重绘限制在列表内部，不扩散到面板层 */
         }
 
         .ym-main__list > div:not([class]) {
@@ -2820,15 +2845,15 @@
             gap: 11px;
         }
 
-        /* API 卡片：凸起的哑光白面板 */
+        /* API 卡片：凸起的哑光白面板。
+           不用 backdrop-filter：背后是近纯色的面板底，模糊前后观感相同，但滚动时每帧
+           重采样模糊开销很大（10 张卡片 × 14px 高斯模糊），去掉后滚动立刻轻快 */
         .ym-api-item {
             background: linear-gradient(180deg, rgba(255, 255, 255, .80) 0%, rgba(255, 255, 255, .62) 100%);
             border: 1px solid rgba(255, 255, 255, .90);
             border-radius: 16px;
             padding: 13px 16px;
             margin: 0;
-            -webkit-backdrop-filter: blur(14px) saturate(1.5);
-            backdrop-filter: blur(14px) saturate(1.5);
             box-shadow:
                 inset 0 1px 0 rgba(255, 255, 255, .95),
                 0 1px 2px rgba(31, 58, 110, .05),
@@ -2841,10 +2866,32 @@
             border-color: rgba(255, 255, 255, .98);
             box-shadow:
                 inset 0 1px 0 #fff,
-                0 3px 6px -3px rgba(31, 58, 110, .08),
-                0 16px 28px -14px rgba(78, 155, 255, .40);
+                0 2px 6px -2px rgba(31, 58, 110, .06),
+                0 10px 22px -14px rgba(78, 155, 255, .20);
             transform: translateY(-1px);
         }
+
+        /* 接口卡片入场：淡入 + 轻微上移，逐项延迟形成顺序感。
+           关键帧只写 from，动画结束回到元素自身样式，不干扰 hover 的 translateY */
+        @keyframes ym-item-in {
+            from { opacity: 0; transform: translateY(6px); }
+        }
+
+        /* stagger 入场只在首屏播一次：由容器类 ym-list--enter 控制，翻页 / 筛选刷新时容器不带该类，
+           列表切换（DOM 重建）不会重播「淡入 + 上移」，避免看起来像整列被删掉又逐个冒出来 */
+        .ym-main__list.ym-list--enter .ym-api-item {
+            animation: ym-item-in .32s ease backwards;
+        }
+
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(2) { animation-delay: .03s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(3) { animation-delay: .06s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(4) { animation-delay: .09s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(5) { animation-delay: .12s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(6) { animation-delay: .15s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(7) { animation-delay: .18s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(8) { animation-delay: .21s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(9) { animation-delay: .24s; }
+        .ym-main__list.ym-list--enter .ym-api-item:nth-child(10) { animation-delay: .27s; }
 
         .ym-api-item__main {
             gap: 12px;
@@ -2990,8 +3037,6 @@
 
         .ym-api-item__actions .ym-btn:hover {
             background: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(232, 244, 255, .55));
-            -webkit-backdrop-filter: blur(10px) saturate(1.5);
-            backdrop-filter: blur(10px) saturate(1.5);
             border-color: rgba(255, 255, 255, .92);
             color: #1b559f;
             box-shadow:
@@ -3013,8 +3058,6 @@
 
         .ym-api-item__actions .ym-btn:first-of-type:hover {
             background: linear-gradient(180deg, rgba(232, 245, 255, .88) 0%, rgba(208, 232, 255, .78) 100%);
-            -webkit-backdrop-filter: blur(10px) saturate(1.6);
-            backdrop-filter: blur(10px) saturate(1.6);
             border-color: rgba(255, 255, 255, .95);
             color: #1b64c8;
             box-shadow:
@@ -3037,8 +3080,6 @@
 
         .ym-api-item__actions .ym-btn--danger:hover {
             background: linear-gradient(180deg, rgba(255, 247, 247, .85), rgba(255, 225, 229, .65));
-            -webkit-backdrop-filter: blur(10px) saturate(1.5);
-            backdrop-filter: blur(10px) saturate(1.5);
             border-color: rgba(255, 255, 255, .9);
             color: #c94150;
             box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(242, 107, 117, .28), 0 3px 8px -4px rgba(242, 107, 117, .22);
@@ -3084,60 +3125,7 @@
             align-self: center;
         }
 
-        /* ---------- 邻近光泽：鼠标靠近时，相邻元素的边缘同时亮起 ---------- */
-        .ym-btn,
-        .ym-api-item,
-        .ym-group-item,
-        .ym-badge,
-        .ym-pagination__btn,
-        .ym-method,
-        .ym-req__method,
-        .ym-modal__close {
-            --near: 0;
-            --mx: 50%;
-            --my: 50%;
-            position: relative;
-        }
 
-        .ym-btn::before,
-        .ym-api-item::before,
-        .ym-pagination__btn::before,
-        .ym-method::before,
-        .ym-req__method::before,
-        .ym-group-item::after,
-        .ym-badge::after,
-        .ym-modal__close::after {
-            content: "";
-            position: absolute;
-            inset: -1px;
-            border-radius: inherit;
-            pointer-events: none;
-            z-index: 3;
-            opacity: var(--near, 0);
-            border: 1px solid rgba(255, 255, 255, .92);
-            box-shadow:
-                0 0 10px -2px rgba(255, 255, 255, .80),
-                inset 0 0 10px -4px rgba(255, 255, 255, .75);
-            transition: opacity .16s ease;
-        }
-
-        .ym-btn::after,
-        .ym-api-item::after,
-        .ym-pagination__btn::after,
-        .ym-method::after,
-        .ym-req__method::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            border-radius: inherit;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: 2;
-            opacity: var(--near, 0);
-            background: radial-gradient(120px circle at var(--mx) var(--my),
-                rgba(255, 255, 255, .72) 0%, rgba(255, 255, 255, .34) 34%, transparent 72%);
-            transition: opacity .16s ease;
-        }
 
         /* ---------- 按钮：轻薄玻璃片 ---------- */
         .ym-btn {
@@ -3163,6 +3151,7 @@
             background: linear-gradient(180deg, rgba(255, 255, 255, .96) 0%, rgba(235, 246, 255, .80) 100%);
             border-color: rgba(255, 255, 255, .95);
             color: #1b559f;
+            transform: translateY(-1px);
             box-shadow:
                 inset 0 1px 0 #fff,
                 0 0 0 1px rgba(255, 255, 255, .9),
@@ -3306,12 +3295,15 @@
             color: #8a97ac;
         }
 
-        .ym-input--with-icon {
+        .ym-input--with-icon,
+        .ym-main__toolbar .ym-input--with-icon {
             padding-left: 34px;
         }
 
         .ym-input-icon {
             left: 11px;
+            /* 图标必须在输入框之上：输入框的 backdrop-filter 会建立层叠上下文把它盖住 */
+            z-index: 2;
             font-size: 14px;
             color: #7f8da5;
         }
@@ -3321,23 +3313,27 @@
         }
 
         .ym-select {
-            border-radius: 10px;
-            border-color: #d6deeb;
-            background-color: #ffffff;
-            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237f8da5' stroke-width='2.2'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
-            box-shadow:
-                inset 0 1px 0 #fff,
-                inset 0 -2px 0 rgba(15, 23, 42, .07),
-                0 2px 0 #c8d3e4,
-                0 3px 5px -2px rgba(15, 23, 42, .16);
+            border-radius: 11px;
+            border-color: rgba(255, 255, 255, .92);
+            background-color: transparent;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237f8da5' stroke-width='2.2'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e"),
+                linear-gradient(180deg, rgba(255, 255, 255, .62) 0%, rgba(255, 255, 255, .76) 100%);
+            background-repeat: no-repeat, no-repeat;
+            background-position: right 9px center, 0 0;
+            background-size: 14px, 100% 100%;
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+            box-shadow: inset 0 1px 3px rgba(31, 58, 110, .11), inset 0 -1px 0 rgba(255, 255, 255, .75);
             font-size: 13px;
-            padding: 7px 30px 7px 11px;
-            transition: border-color .12s ease, box-shadow .12s ease;
+            padding: 8px 30px 8px 11px;
+            transition: border-color .12s ease, box-shadow .12s ease, background-color .12s ease;
         }
 
         .ym-select:focus {
             border-color: var(--accent);
-            box-shadow: 0 0 0 3px var(--accent-ring), inset 0 1px 0 #fff;
+            background-color: #ffffff;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237f8da5' stroke-width='2.2'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
+            box-shadow: 0 0 0 3px var(--accent-ring), inset 0 1px 2px rgba(15, 23, 42, .05);
         }
 
         .ym-switch__slider {
@@ -3425,12 +3421,14 @@
             padding: 6px;
             border-radius: 8px;
             color: #6d7b93;
+            transition: color .15s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease;
         }
 
         .ym-modal__close:hover {
             color: #1d2940;
             background: linear-gradient(180deg, #ffffff 0%, #eef2f8 100%);
             border-color: #d9e1ec;
+            transform: translateY(-1px);
             box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(15, 23, 42, .12);
         }
 
@@ -3560,12 +3558,14 @@
             color: #5b6a84;
             font-size: 12.5px;
             font-variant-numeric: tabular-nums;
+            transition: background .15s ease, box-shadow .15s ease, border-color .15s ease, color .15s ease, transform .15s ease;
         }
 
         .ym-pagination__btn:hover:not(:disabled):not(.is-dots) {
             background: linear-gradient(180deg, #ffffff 0%, #edf1f7 100%);
             border-color: #d5ddea;
             color: #1d2940;
+            transform: translateY(-1px);
             box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(15, 23, 42, .1);
         }
 
@@ -3672,19 +3672,19 @@
             border-bottom: 1px solid #dfe6f1;
         }
 
-        .ym-req__tabs > button {
+        .ym-req__tabs > button:not(.ym-btn) {
             padding: 10px 10px;
             font-size: 13px;
             border-radius: 8px 8px 0 0;
             color: #6d7b93;
         }
 
-        .ym-req__tabs > button:hover {
+        .ym-req__tabs > button:not(.ym-btn):hover {
             color: #1d2940;
             background: transparent;
         }
 
-        .ym-req__tabs > button.is-active {
+        .ym-req__tabs > button:not(.ym-btn).is-active {
             color: var(--accent);
             border-bottom-color: var(--accent);
             font-weight: 650;
@@ -3871,8 +3871,7 @@
         }
 
         :root[data-theme="dark"] .ym-sidebar__header .ym-btn--primary,
-        :root[data-theme="dark"] .ym-btn,
-        :root[data-theme="dark"] .ym-main__toolbar .ym-select {
+        :root[data-theme="dark"] .ym-btn {
             background: linear-gradient(180deg, rgba(46, 59, 82, .75) 0%, rgba(30, 40, 58, .65) 100%);
             border-color: rgba(255, 255, 255, .14);
             color: #d5deec;
@@ -3970,11 +3969,61 @@
             border-color: #5b8dff;
         }
 
+        /* 下拉框：与输入框统一的深色凹槽，覆盖浅色皮肤留下的白底与亮边框（弹窗、筛选、Body 类型等） */
+        :root[data-theme="dark"] .ym-select {
+            background-color: transparent;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fa1bd' stroke-width='2.2'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e"),
+                linear-gradient(180deg, #0e1522 0%, #151d2b 100%);
+            background-repeat: no-repeat, no-repeat;
+            background-position: right 10px center, 0 0;
+            background-size: 14px, 100% 100%;
+            border-color: #263143;
+            color: #e6ecf6;
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, .55), 0 1px 0 rgba(255, 255, 255, .05);
+        }
+
+        :root[data-theme="dark"] .ym-select:hover {
+            border-color: #32415a;
+        }
+
+        :root[data-theme="dark"] .ym-select:focus {
+            background-color: transparent;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a9c4ea' stroke-width='2.2'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e"),
+                linear-gradient(180deg, #0c131f 0%, #111a27 100%);
+            border-color: #5b8dff;
+            box-shadow: 0 0 0 3px var(--accent-ring), inset 0 1px 3px rgba(0, 0, 0, .55);
+        }
+
+        /* 开关：未开启时的浅色轨道与亮边同样来自浅色皮肤 */
+        :root[data-theme="dark"] .ym-switch__slider {
+            background: linear-gradient(180deg, #1b2537 0%, #121a27 100%);
+            border-color: #2a374a;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, .55);
+        }
+
+        :root[data-theme="dark"] .ym-switch__slider::before {
+            background: linear-gradient(180deg, #8796ae 0%, #5f6e86 100%);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .22);
+        }
+
+        :root[data-theme="dark"] .ym-switch input:checked + .ym-switch__slider {
+            background: linear-gradient(180deg, #66aaff 0%, #4e9bff 100%);
+            border-color: #4b98fa;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25), 0 1px 0 rgba(255, 255, 255, .08);
+        }
+
+        :root[data-theme="dark"] .ym-switch input:checked + .ym-switch__slider::before {
+            background: linear-gradient(180deg, #ffffff 0%, #e9eef6 100%);
+        }
+
+        /* 请求响应区的标题分隔线 */
+        :root[data-theme="dark"] .ym-req__rhead {
+            border-bottom-color: #263143;
+        }
+
         :root[data-theme="dark"] .ym-api-item {
             background: linear-gradient(180deg, rgba(34, 45, 64, .72) 0%, rgba(24, 32, 46, .62) 100%);
             border-color: rgba(255, 255, 255, .10);
-            -webkit-backdrop-filter: blur(14px) saturate(1.4);
-            backdrop-filter: blur(14px) saturate(1.4);
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 2px 6px rgba(0, 0, 0, .35), 0 10px 20px -12px rgba(0, 0, 0, .85);
         }
 
@@ -4085,7 +4134,7 @@
             border-bottom-color: #283346;
         }
 
-        :root[data-theme="dark"] .ym-req__tabs > button {
+        :root[data-theme="dark"] .ym-req__tabs > button:not(.ym-btn) {
             color: #8fa1bd;
         }
 
@@ -4175,12 +4224,97 @@
                 display: none;
             }
         }
+
+        /* ==================== 毛玻璃降级（老设备 / 无 GPU） ====================
+           实测（SwiftShader 软件渲染）：3 块 blur(24px) 大面板 + 按钮/输入框等 blur
+           会把滚动帧间隔 p95 从 16.7ms 拖到 33.3ms（60fps→30fps），全关后恢复满帧。
+           顶栏水滴按钮切换（localStorage: yimo-glass）。关闭时通配停用全部
+           backdrop-filter，毛玻璃面板换成合成后近似观感的实色背景 */
+        html[data-glass="off"] *,
+        html[data-glass="off"] *::before,
+        html[data-glass="off"] *::after {
+            -webkit-backdrop-filter: none !important;
+            backdrop-filter: none !important;
+        }
+
+        html[data-glass="off"] .ym-header,
+        html[data-glass="off"] .ym-sidebar,
+        html[data-glass="off"] .ym-main,
+        html[data-glass="off"] .ym-modal__dialog,
+        html[data-glass="off"] .ym-confirm {
+            background: linear-gradient(180deg, #f9fbfe 0%, #eff4fa 100%) !important;
+        }
+
+        html[data-theme="dark"][data-glass="off"] .ym-header,
+        html[data-theme="dark"][data-glass="off"] .ym-sidebar,
+        html[data-theme="dark"][data-glass="off"] .ym-main,
+        html[data-theme="dark"][data-glass="off"] .ym-modal__dialog,
+        html[data-theme="dark"][data-glass="off"] .ym-confirm {
+            background: linear-gradient(180deg, #1e283a 0%, #131b29 100%) !important;
+        }
+
+        /* 遮罩失去 blur(5px) 后加深半档，补偿内容对比度 */
+        html[data-glass="off"] .ym-modal__overlay,
+        html[data-glass="off"] .ym-confirm-overlay {
+            background: rgba(15, 23, 42, .55) !important;
+        }
+
+        /* 毛玻璃开关：与月亮按钮完全同款（共用 ym-theme-toggle 样式，透明底 hover 显形）；
+           仅关闭态额外灰化并划斜杠 */
+        .ym-glass-toggle {
+            position: relative;
+        }
+
+        .ym-glass-toggle.is-off {
+            opacity: .5;
+        }
+
+        .ym-glass-toggle.is-off:hover {
+            opacity: .85;
+        }
+
+        .ym-glass-toggle.is-off::after {
+            content: '';
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 17px;
+            height: 1.6px;
+            margin-left: -8.5px;
+            margin-top: -.8px;
+            border-radius: 1px;
+            background: currentColor;
+            transform: rotate(-45deg);
+        }
+
     </style>
     <script>
         // 主题初始化：默认白天模式，优先读取本地存储，避免页面闪屏
+        // 毛玻璃初始化：手动设置过(yimo-glass)优先；否则按 GPU 检测自动决定——
+        // 无 GPU / 软件渲染 / vGPU(VMware/Hyper-V/远程会话等) 自动关闭，真硬件 GPU 默认开启。
+        // 检测在渲染前同步完成（WebGL 查 renderer 字符串，约几毫秒，在 boot-loader 期间无感）
         (function () {
             var theme = localStorage.getItem('yimo-theme') || 'light';
             document.documentElement.setAttribute('data-theme', theme);
+
+            function detectGpu() {
+                try {
+                    var c = document.createElement('canvas');
+                    var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+                    if (!gl) return 'sw';
+                    var ext = gl.getExtension('WEBGL_debug_renderer_info');
+                    var renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
+                    var s = renderer.toLowerCase();
+                    // 软件渲染器 / 虚拟 GPU / 远程会话渲染器 → 视为无硬件加速
+                    return /swiftshader|llvmpipe|softpipe|software|basic render|indirect display|vmware|virtualbox|parallels|hyper-v|qxl|cirrus|citrix|remote|vnc/.test(s) ? 'sw' : 'hw';
+                } catch (e) {
+                    return 'sw';
+                }
+            }
+
+            var manual = localStorage.getItem('yimo-glass'); // 手动点过开关才有值
+            var glass = manual || (detectGpu() === 'sw' ? 'off' : 'on');
+            document.documentElement.setAttribute('data-glass', glass);
         })();
     </script>
 </head>
@@ -4216,7 +4350,18 @@
             <span class="ym-header__subtitle">{{ requestMode ? 'API 调试工具 · 浏览器直连 · 本地保存数据' : '本地 Mock 服务 · 即建即用' }}</span>
         </div>
         <div class="ym-header__actions">
-            <button class="ym-theme-toggle" @click="toggleTheme"
+<button type="button" class="ym-theme-toggle ym-glass-toggle" :class="{ 'is-off': glass === 'off' }"
+                    @click="toggleGlass"
+                    :title="glass === 'off' ? '开启毛玻璃效果' : '关闭毛玻璃效果（老设备更流畅）'">
+                <!-- 内联 SVG 水滴（带高光玻璃珠）：精简版 remixicon 没有水滴字形 -->
+                <svg class="ym-glass-toggle__drop" viewBox="0 0 24 24" width="16" height="16" fill="none"
+                     aria-hidden="true">
+                    <path d="M12 3.2 C12 3.2 5.8 10.6 5.8 14.9 a6.2 6.2 0 0 0 12.4 0 C18.2 10.6 12 3.2 12 3.2 Z"
+                          stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                    <circle cx="9.9" cy="14.6" r="1.5" fill="currentColor" opacity=".85"/>
+                </svg>
+            </button>
+<button class="ym-theme-toggle" @click="toggleTheme"
                     :title="theme === 'dark' ? '切换为白天模式' : '切换为夜晚模式'">
                 <ym-icon :name="theme === 'dark' ? 'sun' : 'moon'" size="16"></ym-icon>
             </button>
@@ -4308,7 +4453,7 @@
                     </select>
                 </div>
 
-                <div class="ym-main__list">
+                <div class="ym-main__list" :class="{ 'ym-list--enter': listEnter }">
                     <!-- 骨架屏 -->
                     <div v-if="initialLoading">
                         <div v-for="n in pageSize" :key="n" class="skeleton-item">
@@ -4932,10 +5077,11 @@
 </div>
 
 <script src="lib/vue.js"></script>
-<script src="js/yimo-ui.js"></script>
+<!-- 业务 JS 带 ?v= 版本号：改了 JS 必须同步更新版本号，否则用户浏览器命中旧缓存（如毛玻璃开关按钮空图标事件） -->
+<script src="js/yimo-ui.js?v=20261231d"></script>
 <script src="lib/axios.min.js"></script>
 <script src="lib/highlight.min.js"></script>
 <script src="js/config.js"></script>
-<script src="js/app.js"></script>
+<script src="js/app.js?v=20261231f"></script>
 </body>
 </html>

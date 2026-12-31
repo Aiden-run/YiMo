@@ -1,4 +1,7 @@
 // Vue应用实例
+// 清理历史遗留的死键：动效三档设置已移除（localStorage 旧值不影响任何行为，但没必要留着）
+try { localStorage.removeItem('yimo-motion'); } catch (e) { /* 隐私模式下忽略 */ }
+
 new Vue({
     el: '#app',
     data() {
@@ -8,6 +11,8 @@ new Vue({
             initialLoading: true, // 控制骨架屏
             // 主题模式：默认白天
             theme: localStorage.getItem('yimo-theme') || 'light',
+            // 毛玻璃效果：head 内联脚本已按「手动设置优先，否则 GPU 自动检测」定好初始值
+            glass: document.documentElement.getAttribute('data-glass') || 'on',
             // 标签页控制
             activeTab: 'api',
             // API列表数据
@@ -22,6 +27,8 @@ new Vue({
 
             // 分页
             currentPage: 1,
+            // 接口列表 stagger 入场：仅首屏渲染时短暂开启，翻页 / 筛选刷新不重播
+            listEnter: false,
             pageSize: 10,
             total: 0,
 
@@ -301,6 +308,9 @@ new Vue({
                 // 首次加载完成后，启用后续动画
                 this.$nextTick(() => {
                     this.isInitialLoad = false;
+                    // 首屏列表播一次 stagger 入场（覆盖 0.27s 逐项延迟 + 0.32s 动画后关闭）
+                    this.listEnter = true;
+                    setTimeout(() => { this.listEnter = false; }, 800);
                 });
             }
         },
@@ -462,6 +472,15 @@ new Vue({
             this.theme = this.theme === 'dark' ? 'light' : 'dark';
             localStorage.setItem('yimo-theme', this.theme);
             document.documentElement.setAttribute('data-theme', this.theme);
+        },
+
+        // 切换毛玻璃效果：老设备/无 GPU 关闭后滚动更流畅
+        toggleGlass() {
+            this.glass = this.glass === 'off' ? 'on' : 'off';
+            localStorage.setItem('yimo-glass', this.glass);
+            document.documentElement.setAttribute('data-glass', this.glass);
+            // 轻提示：短时长 info toast，不抢注意力
+            YiMoToast.show(this.glass === 'on' ? '毛玻璃已开启' : '毛玻璃已关闭', 'info', 1600);
         },
 
         // 保存API
